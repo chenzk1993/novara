@@ -13,6 +13,7 @@
 ## Global Constraints
 
 - 运行环境：Python 3.12；依赖只允许 `fastapi`、`uvicorn`、`httpx`、`pydantic`、`pytest`，不引入 ORM / 状态机库。
+- Pydantic 模型一律用关键字参数构造；测试中禁止 `Address("省", "市", ...)` 这类位置参数写法（Pydantic v2 不支持）。
 - LLM 默认配置必须完全一致：`LLM_BASE_URL=https://api.deepseek.com/v1`、`LLM_MODEL=deepseek-v4.1`、`LLM_TEMPERATURE=0`、`LLM_MAX_TOKENS=1024`、`LLM_TIMEOUT=30`、`LLM_RETRY=2`；支持 `DEEPSEEK_API_KEY` 作为 `LLM_API_KEY` 的回退。
 - 任何密钥、内网地址、AK/SK 不得进入仓库；仓库只保留 `.env.example` 占位符。
 - 所有用户可见话术必须与 spec 6.8 逐字一致；话术只能从 `app/dialogue/scripts.py` 取，禁止在其他文件里写死回复文本。
@@ -716,33 +717,33 @@ from app.schemas import Address
 
 
 def test_is_complete():
-    assert is_complete(Address("浙江省", "杭州市", "萧山区", "北干街道", "幸福小区")) is True
-    assert is_complete(Address("浙江省", "杭州市", "萧山区", "北干街道", "")) is False
+    assert is_complete(Address(province="浙江省", city="杭州市", county="萧山区", town="北干街道", detail="幸福小区")) is True
+    assert is_complete(Address(province="浙江省", city="杭州市", county="萧山区", town="北干街道", detail="")) is False
     assert is_complete(Address()) is False
 
 
 def test_format_address_municipality_omits_province():
-    address = Address("北京市", "北京市", "海淀区", "长江路", "桃源小区 8 栋 405")
+    address = Address(province="北京市", city="北京市", county="海淀区", town="长江路", detail="桃源小区 8 栋 405")
     assert format_address(address) == "北京市海淀区长江路桃源小区 8 栋 405"
 
 
 def test_format_address_special_city_omits_county():
-    address = Address("广东省", "东莞市", "", "南城街道", "幸福小区")
+    address = Address(province="广东省", city="东莞市", county="", town="南城街道", detail="幸福小区")
     assert format_address(address) == "广东省东莞市南城街道幸福小区"
 
 
 def test_format_address_normal():
-    address = Address("浙江省", "杭州市", "余杭区", "北干街道", "康都紫轩小区")
+    address = Address(province="浙江省", city="杭州市", county="余杭区", town="北干街道", detail="康都紫轩小区")
     assert format_address(address) == "浙江省杭州市余杭区北干街道康都紫轩小区"
 
 
 def test_ask_for_missing_detail():
-    address = Address("浙江省", "杭州市", "萧山区", "北干街道", "")
+    address = Address(province="浙江省", city="杭州市", county="萧山区", town="北干街道", detail="")
     assert ask_for_missing(address) == "请问您是在浙江省杭州市萧山区北干街道具体哪个小区或道路？"
 
 
 def test_ask_for_missing_town():
-    address = Address("安徽省", "合肥市", "蜀山区", "", "水岸茗都小区")
+    address = Address(province="安徽省", city="合肥市", county="蜀山区", town="", detail="水岸茗都小区")
     assert (
         ask_for_missing(address)
         == "请问您提供的这个地址水岸茗都小区是属于安徽省合肥市蜀山区的哪一个街道或哪一个镇呢？"
@@ -1959,7 +1960,7 @@ def test_number_input_invalid_reasks():
 
 
 def test_address_complete_goes_to_confirm():
-    address = Address("浙江省", "杭州市", "余杭区", "北干街道", "康都紫轩小区")
+    address = Address(province="浙江省", city="杭州市", county="余杭区", town="北干街道", detail="康都紫轩小区")
     session, result = run(stages.COLLECT_ADDRESS, TurnAnalysis(address=address))
     assert session.user_info.address == address
     assert result.next_stage == stages.COLLECT_ADDRESS_CONFIRM
@@ -1970,7 +1971,7 @@ def test_address_complete_goes_to_confirm():
 
 
 def test_address_incomplete_asks_missing():
-    address = Address("浙江省", "杭州市", "萧山区", "北干街道", "")
+    address = Address(province="浙江省", city="杭州市", county="萧山区", town="北干街道", detail="")
     session, result = run(stages.COLLECT_ADDRESS, TurnAnalysis(address=address))
     assert result.next_stage == stages.COLLECT_ADDRESS
     assert result.reply == "请问您是在浙江省杭州市萧山区北干街道具体哪个小区或道路？"
@@ -2350,7 +2351,7 @@ def test_full_cooling_flow_to_finished(tmp_path):
         TurnAnalysis(intent=Intent.AFFIRM),
         TurnAnalysis(name="张"),
         TurnAnalysis(intent=Intent.AFFIRM),
-        TurnAnalysis(address=Address("浙江省", "杭州市", "余杭区", "北干街道", "康都紫轩小区")),
+        TurnAnalysis(address=Address(province="浙江省", city="杭州市", county="余杭区", town="北干街道", detail="康都紫轩小区")),
         TurnAnalysis(intent=Intent.AFFIRM),
         TurnAnalysis(purchase_channel="京东"),
         TurnAnalysis(aircon_model="挂机"),
