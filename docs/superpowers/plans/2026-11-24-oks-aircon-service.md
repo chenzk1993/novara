@@ -3260,6 +3260,7 @@ data
 .env
 docs
 tests
+.superpowers
 ```
 
 `docker-compose.yml`
@@ -3318,10 +3319,13 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env   # 填入 LLM_API_KEY
+set -a; source .env; set +a   # 把 .env 导入当前 shell 的环境变量
 uvicorn app.main:app --reload --port 8000
 ```
 
-打开 `http://127.0.0.1:8000/` 使用演示页；`GET /healthz` 检查健康状态。
+服务只读取进程环境变量（不内置 `.env` 解析器）；Docker Compose 会通过 `env_file` 自动注入。打开 `http://127.0.0.1:8000/` 使用演示页；`GET /healthz` 检查健康状态。
+
+> 演示页本身不发送鉴权头：请保持 `API_TOKEN` 为空使用演示页。需要开启 `API_TOKEN` 时，用下面的 `curl`/API 客户端并带 `Authorization: Bearer <token>`，或在前置 Nginx/Caddy 注入该头。
 
 ## 环境变量
 
@@ -3346,6 +3350,9 @@ uvicorn app.main:app --reload --port 8000
 curl -s http://127.0.0.1:8000/api/v1/chat \
   -H 'Content-Type: application/json' \
   -d '{"text":"制冷效果差","phone_number":"13800138000"}'
+
+# 设置了 API_TOKEN 时追加（GET/DELETE 同理）：
+#   -H 'Authorization: Bearer <API_TOKEN>'
 ```
 
 响应字段：`session_id`、`reply`、`stage`、`action`（`continue|finished|transfer_human`）、`collected`、`diagnosis`、`work_order`。
@@ -3355,6 +3362,7 @@ curl -s http://127.0.0.1:8000/api/v1/chat \
 ```bash
 curl -s http://127.0.0.1:8000/api/v1/sessions/<session_id>
 curl -s -X DELETE http://127.0.0.1:8000/api/v1/sessions/<session_id>
+# 设置了 API_TOKEN 时，两条命令都追加：-H 'Authorization: Bearer <API_TOKEN>'
 ```
 
 ### 健康检查
@@ -3380,9 +3388,9 @@ SQLite 数据保存在宿主机 `./data`，容器重启不丢会话。
 3. `docker compose up -d --build`。
 4. 在腾讯云控制台“防火墙”放行 TCP 8000（如用 Nginx 反代则放行 80/443）。
 5. 实例出站需能访问 `https://api.deepseek.com`。
-6. 浏览器打开 `http://<公网IP>:8000/` 验证演示页；`/healthz` 应返回 `status: ok`。
+6. 保持 `API_TOKEN` 为空时，浏览器打开 `http://<公网IP>:8000/` 验证演示页；`/healthz` 应返回 `status: ok`。
 
-> 公网暴露时建议设置 `API_TOKEN`，并在前方加 Nginx/Caddy 做 HTTPS。
+> 公网长期暴露建议设置 `API_TOKEN` 并加 Nginx/Caddy 做 HTTPS。注意：内置演示页不发送鉴权头，设置 `API_TOKEN` 后演示页会收到 401；此时请用带 `Authorization: Bearer <token>` 的 API 客户端，或由反向代理注入该头。演示页仅用于本机/无 token 自测。
 
 ## 测试
 
