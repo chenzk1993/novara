@@ -2,6 +2,8 @@ from app.dialogue import stages
 from app.nlu import NLU
 from app.schemas import Address, Message
 
+import pytest
+
 
 class FakeLLM:
     def __init__(self, result=None, error=None):
@@ -86,6 +88,18 @@ def test_invalid_intent_becomes_unclear():
 def test_llm_error_returns_unclear():
     analysis = analyze(stages.FAULT_ASK_FILTER, None, error=RuntimeError("boom"))
     assert analysis.intent.value == "unclear"
+
+
+def test_llm_error_reraises_when_requested():
+    nlu = NLU(FakeLLM(result=None, error=RuntimeError("boom")))
+    with pytest.raises(RuntimeError, match="boom"):
+        nlu.analyze(
+            stages.FAULT_ASK_FILTER,
+            "当前问题",
+            "用户输入",
+            [],
+            raise_on_error=True,
+        )
 
 
 def test_prompt_contains_stage_and_user_text():

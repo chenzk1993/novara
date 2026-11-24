@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+import time
 import uuid
 
 from app.dialogue import scripts
@@ -33,6 +35,8 @@ from app.storage import SessionStore
 
 MAX_HISTORY_MESSAGES = 50
 
+logger = logging.getLogger(__name__)
+
 
 class SessionNotFound(Exception):
     pass
@@ -56,6 +60,7 @@ class DialogueEngine:
         return self._store
 
     def chat(self, request: ChatRequest) -> ChatResponse:
+        started = time.perf_counter()
         if request.session_id:
             session = self._store.get(request.session_id)
             if session is None:
@@ -65,7 +70,7 @@ class DialogueEngine:
 
         text = preprocess(request.text)
         previous_stage = session.stage
-        result = self._dispatch(session, text)
+        result, llm_ok, intent = self._dispatch(session, text)
 
         if is_fault(previous_stage) and is_collect(result.next_stage):
             session.state_info.create_work_order = 1
@@ -100,35 +105,80 @@ class DialogueEngine:
 
         self._append_history(session, text, result.reply)
         self._store.save(session)
+        latency_ms = (time.perf_counter() - started) * 1000
+        logger.info(
+            "turn session_id=%s stage=%s intent=%s llm_ok=%s latency_ms=%.1f",
+            session.session_id,
+            previous_stage,
+            intent,
+            llm_ok,
+            latency_ms,
+        )
         return self._to_response(session, result)
 
-    def _dispatch(self, session: Session, text: str) -> MachineResult:
+    def _dispatch(
+        self, session: Session, text: str
+    ) -> tuple[MachineResult, bool, str]:
         if session.stage == FAULT_DONE:
-            return MachineResult(FAULT_DONE, scripts.ENDING_SELF, Action.FINISHED)
+            return (
+                MachineResult(FAULT_DONE, scripts.ENDING_SELF, Action.FINISHED),
+                True,
+                "none",
+            )
         if session.stage == COLLECT_DONE:
-            return MachineResult(COLLECT_DONE, scripts.ENDING_DONE, Action.FINISHED)
+            return (
+                MachineResult(COLLECT_DONE, scripts.ENDING_DONE, Action.FINISHED),
+                True,
+                "none",
+            )
         if session.stage == COLLECT_TRANSFERRED:
-            return MachineResult(
-                COLLECT_TRANSFERRED, scripts.TRANSFER_HUMAN, Action.TRANSFER_HUMAN
+            return (
+                MachineResult(
+                    COLLECT_TRANSFERRED,
+                    scripts.TRANSFER_HUMAN,
+                    Action.TRANSFER_HUMAN,
+                ),
+                True,
+                "none",
             )
 
-        analysis = self._analyze(session, text)
+        analysis, llm_ok = self._analyze(session, text)
+        intent = analysis.intent.value
         if is_fault(session.stage):
-            return self._fault.step(session, analysis)
+            return self._fault.step(session, analysis), llm_ok, intent
         if is_collect(session.stage):
-            return self._collect.step(session, analysis, text)
-        return MachineResult(session.stage, scripts.WELCOME, Action.CONTINUE)
+            return self._collect.step(session, analysis, text), llm_ok, intent
+        return (
+            MachineResult(session.stage, scripts.WELCOME, Action.CONTINUE),
+            llm_ok,
+            intent,
+        )
 
-    def _analyze(self, session: Session, text: str) -> TurnAnalysis:
+    def _analyze(
+        self, session: Session, text: str
+    ) -> tuple[TurnAnalysis, bool]:
         question = (
             fault_question(session)
             if is_fault(session.stage)
             else collect_question(session)
         )
         try:
-            return self._nlu.analyze(session.stage, question, text, session.history)
+            analysis = self._nlu.analyze(
+                session.stage,
+                question,
+                text,
+                session.history,
+                raise_on_error=True,
+            )
         except Exception:
-            return TurnAnalysis()
+            logger.warning(
+                "NLU analysis failed for session_id=%s stage=%s",
+                session.session_id,
+                session.stage,
+                exc_info=True,
+            )
+            return TurnAnalysis(), False
+        return analysis, True
 
     def _new_session(self, request: ChatRequest) -> Session:
         session_id = uuid.uuid4().hex

@@ -8,7 +8,7 @@ class FakeNLU:
         self.analyses = list(analyses or [])
         self.calls = []
 
-    def analyze(self, stage, question, user_text, history):
+    def analyze(self, stage, question, user_text, history, raise_on_error=False):
         self.calls.append((stage, question, user_text, len(history)))
         if self.analyses:
             return self.analyses.pop(0)

@@ -1,7 +1,15 @@
+import logging
+
+from app.dialogue import scripts
 from app.dialogue.engine import DialogueEngine, SessionNotFound
 from app.schemas import Address, ChatRequest, FaultType, Intent, TurnAnalysis
 from app.storage import SQLiteSessionStore
 from tests.conftest import FakeNLU
+
+
+class BrokenNLU:
+    def analyze(self, stage, question, user_text, history, raise_on_error=False):
+        raise RuntimeError("nlu down")
 
 
 def make_engine(tmp_path, analyses):
@@ -150,3 +158,17 @@ def test_state_persists_across_engine_instances(tmp_path):
     second_engine, _ = make_engine(tmp_path, [TurnAnalysis(name="王")])
     second = second_engine.chat(ChatRequest(session_id=first.session_id, text="王"))
     assert second.stage == "collect.number_confirm"
+
+
+def test_broken_nlu_falls_back_on_triage(tmp_path, caplog):
+    store = SQLiteSessionStore(str(tmp_path / "sessions.db"))
+    engine = DialogueEngine(store=store, nlu=BrokenNLU())
+
+    with caplog.at_level(logging.INFO):
+        response = engine.chat(
+            ChatRequest(text="空调有问题", phone_number="13800138000")
+        )
+
+    assert response.stage == "fault.triage"
+    assert response.reply == scripts.WELCOME
+    assert "llm_ok=False" in caplog.text

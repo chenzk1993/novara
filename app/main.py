@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -23,6 +24,10 @@ def build_engine(settings: Settings) -> DialogueEngine:
 
 
 def create_app(engine: DialogueEngine, settings: Settings) -> FastAPI:
+    logging.basicConfig(
+        level=getattr(logging, settings.log_level.upper(), logging.INFO),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
     app = FastAPI(title="Oks Aircon Service", version="1.0.0")
 
     def require_token(authorization: str | None = Header(default=None)) -> None:
@@ -72,11 +77,15 @@ def create_app(engine: DialogueEngine, settings: Settings) -> FastAPI:
 
     @app.get("/healthz")
     def healthz():
-        return {
-            "status": "ok",
-            "db": "ok" if engine.store.health() else "error",
-            "llm_configured": bool(settings.llm_api_key),
-        }
+        db_ok = engine.store.health()
+        return JSONResponse(
+            status_code=200 if db_ok else 503,
+            content={
+                "status": "ok" if db_ok else "error",
+                "db": "ok" if db_ok else "error",
+                "llm_configured": bool(settings.llm_api_key),
+            },
+        )
 
     @app.get("/", include_in_schema=False)
     def index():

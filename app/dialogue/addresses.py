@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.dialogue import scripts
 from app.schemas import Address
 
 MUNICIPALITIES = {"北京市", "上海市", "天津市", "重庆市"}
@@ -61,15 +62,9 @@ def ask_for_missing(address: Address) -> str:
     if not missing:
         return ""
     if not _has_value(address, "detail"):
-        prefix = _display_prefix(address, include_town=True)
-        return f"请问您是在{prefix}具体哪个小区或道路？"
+        return scripts.address_missing_detail(_display_prefix(address, True))
     if "province" in missing or "city" in missing:
-        return f"请问您提供的这个地址{address.detail}是属于哪个省、市、区、街道的呢？"
+        return scripts.address_missing_region()
     if "county" in missing:
-        prefix = _display_prefix(address, include_town=False)
-        return f"请问您提供的这个地址{address.detail}是属于{prefix}的哪个区或哪个县呢？"
-    prefix = _display_prefix(address, include_town=False)
-    return (
-        f"请问您提供的这个地址{address.detail}是属于{prefix}"
-        "的哪一个街道或哪一个镇呢？"
-    )
+        return scripts.address_missing_county(_display_prefix(address, False))
+    return scripts.address_missing_town(_display_prefix(address, False))

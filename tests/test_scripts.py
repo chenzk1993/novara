@@ -35,3 +35,18 @@ def test_collect_templates():
     )
     assert scripts.reprompt("维修地址") == "抱歉，我这边没有获取到完整信息，辛苦您重新说下维修地址哈。"
     assert scripts.soothe_collect("姓名") == "非常理解您着急的心情，还请您配合提供一下姓名，方便我们尽快安排师傅上门。"
+
+
+def test_address_prompt_templates():
+    assert scripts.address_missing_detail("浙江省杭州市萧山区北干街道") == (
+        "请问您是在浙江省杭州市萧山区北干街道具体哪个小区或道路？"
+    )
+    assert scripts.address_missing_town("安徽省合肥市蜀山区") == (
+        "请问您提供的这个地址属于安徽省合肥市蜀山区的哪一个街道或哪一个镇呢？"
+    )
+    assert scripts.address_missing_county("浙江省杭州市") == (
+        "请问您提供的这个地址属于浙江省杭州市的哪个区或哪个县呢？"
+    )
+    assert scripts.address_missing_region() == (
+        "请问您提供的这个地址是属于哪个省、市、区、街道的呢？"
+    )

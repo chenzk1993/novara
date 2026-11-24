@@ -106,7 +106,7 @@ def test_ask_for_missing_town():
     )
     assert (
         ask_for_missing(address)
-        == "请问您提供的这个地址水岸茗都小区是属于安徽省合肥市蜀山区的哪一个街道或哪一个镇呢？"
+        == "请问您提供的这个地址属于安徽省合肥市蜀山区的哪一个街道或哪一个镇呢？"
     )
 
 
@@ -120,7 +120,15 @@ def test_ask_for_missing_county():
     )
     assert (
         ask_for_missing(address)
-        == "请问您提供的这个地址幸福小区是属于浙江省杭州市的哪个区或哪个县呢？"
+        == "请问您提供的这个地址属于浙江省杭州市的哪个区或哪个县呢？"
+    )
+
+
+def test_ask_for_missing_region():
+    address = Address(detail="幸福小区")
+    assert (
+        ask_for_missing(address)
+        == "请问您提供的这个地址是属于哪个省、市、区、街道的呢？"
     )
 
 
@@ -145,7 +153,7 @@ def test_ask_for_missing_town_municipality_does_not_duplicate_city():
     )
     assert (
         ask_for_missing(address)
-        == "请问您提供的这个地址桃源小区是属于北京市海淀区的哪一个街道或哪一个镇呢？"
+        == "请问您提供的这个地址属于北京市海淀区的哪一个街道或哪一个镇呢？"
     )
 
 

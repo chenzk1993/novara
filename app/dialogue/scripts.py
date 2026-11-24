@@ -20,6 +20,22 @@ def soothe(question: str) -> str:
     return f"非常理解您的心情，还请配合确认一下，{question}"
 
 
+def address_missing_detail(prefix: str) -> str:
+    return f"请问您是在{prefix}具体哪个小区或道路？"
+
+
+def address_missing_town(prefix: str) -> str:
+    return f"请问您提供的这个地址属于{prefix}的哪一个街道或哪一个镇呢？"
+
+
+def address_missing_county(prefix: str) -> str:
+    return f"请问您提供的这个地址属于{prefix}的哪个区或哪个县呢？"
+
+
+def address_missing_region() -> str:
+    return "请问您提供的这个地址是属于哪个省、市、区、街道的呢？"
+
+
 ASK_NAME = "请问您贵姓？"
 ASK_NUMBER = "麻烦您完整的说下联系人的 11 位手机号码"
 ASK_ADDRESS = "嗯，好的，麻烦您说下完整的维修地址，包含省、市、区、乡镇 / 街道、小区 / 道路等详细信息"

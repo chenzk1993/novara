@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from app.dialogue import stages
 from app.schemas import Address, FaultType, Intent, Message, TurnAnalysis
 
 ALLOWED_MODELS = {"挂机", "柜机", "中央空调", "空气源热泵"}
+
+logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """你是奥克斯空调客服对话的回合分析器。只输出一个 JSON 对象，不要输出解释、markdown、代码块。
 
@@ -96,6 +99,7 @@ class NLU:
         question: str,
         user_text: str,
         history: list[Message],
+        raise_on_error: bool = False,
     ) -> TurnAnalysis:
         history_text = "\n".join(
             f"{message.role}: {message.content}" for message in history[-6:]
@@ -109,6 +113,9 @@ class NLU:
         try:
             raw = self._llm.complete_json(SYSTEM_PROMPT, user_prompt)
         except Exception:
+            if raise_on_error:
+                raise
+            logger.warning("NLU analyze failed; returning empty analysis", exc_info=True)
             return TurnAnalysis()
         if not isinstance(raw, dict):
             return TurnAnalysis()

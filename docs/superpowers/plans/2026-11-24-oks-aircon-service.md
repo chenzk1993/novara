@@ -532,7 +532,7 @@ git commit -m "feat: add data models and stage constants"
 
 **Interfaces:**
 - Produces 常量：`WELCOME, ASK_FILTER, ASK_COOL, ASK_WINDOWS, ADVICE_FILTER, ADVICE_COOL, ADVICE_WINDOWS, REPORT, ENDING_SELF, ASK_NAME, ASK_NUMBER, ASK_ADDRESS, ASK_CHANNEL, ASK_MODEL, MODEL_SCIENCE, TRANSFER_HUMAN, ENDING_DONE`
-- Produces 函数：`clarify(question)`, `soothe(question)`, `confirm_number(phone)`, `confirm_address(text)`, `reprompt(label)`, `soothe_collect(label)`
+- Produces 函数：`clarify(question)`, `soothe(question)`, `confirm_number(phone)`, `confirm_address(text)`, `reprompt(label)`, `soothe_collect(label)`, `address_missing_detail(prefix)`, `address_missing_town(prefix)`, `address_missing_county(prefix)`, `address_missing_region()`
 
 - [ ] **Step 1: 写失败测试**
 
@@ -575,6 +575,21 @@ def test_collect_templates():
     )
     assert scripts.reprompt("维修地址") == "抱歉，我这边没有获取到完整信息，辛苦您重新说下维修地址哈。"
     assert scripts.soothe_collect("姓名") == "非常理解您着急的心情，还请您配合提供一下姓名，方便我们尽快安排师傅上门。"
+
+
+def test_address_prompt_templates():
+    assert scripts.address_missing_detail("浙江省杭州市萧山区北干街道") == (
+        "请问您是在浙江省杭州市萧山区北干街道具体哪个小区或道路？"
+    )
+    assert scripts.address_missing_town("安徽省合肥市蜀山区") == (
+        "请问您提供的这个地址属于安徽省合肥市蜀山区的哪一个街道或哪一个镇呢？"
+    )
+    assert scripts.address_missing_county("浙江省杭州市") == (
+        "请问您提供的这个地址属于浙江省杭州市的哪个区或哪个县呢？"
+    )
+    assert scripts.address_missing_region() == (
+        "请问您提供的这个地址是属于哪个省、市、区、街道的呢？"
+    )
 ```
 
 - [ ] **Step 2: 运行测试确认失败**
@@ -606,6 +621,22 @@ def clarify(question: str) -> str:
 
 def soothe(question: str) -> str:
     return f"非常理解您的心情，还请配合确认一下，{question}"
+
+
+def address_missing_detail(prefix: str) -> str:
+    return f"请问您是在{prefix}具体哪个小区或道路？"
+
+
+def address_missing_town(prefix: str) -> str:
+    return f"请问您提供的这个地址属于{prefix}的哪一个街道或哪一个镇呢？"
+
+
+def address_missing_county(prefix: str) -> str:
+    return f"请问您提供的这个地址属于{prefix}的哪个区或哪个县呢？"
+
+
+def address_missing_region() -> str:
+    return "请问您提供的这个地址是属于哪个省、市、区、街道的呢？"
 
 
 ASK_NAME = "请问您贵姓？"
@@ -756,7 +787,7 @@ def test_ask_for_missing_town():
     address = Address(province="安徽省", city="合肥市", county="蜀山区", town="", detail="水岸茗都小区")
     assert (
         ask_for_missing(address)
-        == "请问您提供的这个地址水岸茗都小区是属于安徽省合肥市蜀山区的哪一个街道或哪一个镇呢？"
+        == "请问您提供的这个地址属于安徽省合肥市蜀山区的哪一个街道或哪一个镇呢？"
     )
 
 
@@ -764,7 +795,15 @@ def test_ask_for_missing_county():
     address = Address(province="浙江省", city="杭州市", county="", town="北干街道", detail="幸福小区")
     assert (
         ask_for_missing(address)
-        == "请问您提供的这个地址幸福小区是属于浙江省杭州市的哪个区或哪个县呢？"
+        == "请问您提供的这个地址属于浙江省杭州市的哪个区或哪个县呢？"
+    )
+
+
+def test_ask_for_missing_region():
+    address = Address(detail="幸福小区")
+    assert (
+        ask_for_missing(address)
+        == "请问您提供的这个地址是属于哪个省、市、区、街道的呢？"
     )
 
 
@@ -777,7 +816,7 @@ def test_ask_for_missing_town_municipality_does_not_duplicate_city():
     address = Address(province="北京市", city="北京市", county="海淀区", town="", detail="桃源小区")
     assert (
         ask_for_missing(address)
-        == "请问您提供的这个地址桃源小区是属于北京市海淀区的哪一个街道或哪一个镇呢？"
+        == "请问您提供的这个地址属于北京市海淀区的哪一个街道或哪一个镇呢？"
     )
 
 
@@ -840,6 +879,7 @@ def extract_valid_mobile(text: str) -> str:
 ```python
 from __future__ import annotations
 
+from app.dialogue import scripts
 from app.schemas import Address
 
 MUNICIPALITIES = {"北京市", "上海市", "天津市", "重庆市"}
@@ -901,18 +941,12 @@ def ask_for_missing(address: Address) -> str:
     if not missing:
         return ""
     if not _has_value(address, "detail"):
-        prefix = _display_prefix(address, include_town=True)
-        return f"请问您是在{prefix}具体哪个小区或道路？"
+        return scripts.address_missing_detail(_display_prefix(address, True))
     if "province" in missing or "city" in missing:
-        return f"请问您提供的这个地址{address.detail}是属于哪个省、市、区、街道的呢？"
+        return scripts.address_missing_region()
     if "county" in missing:
-        prefix = _display_prefix(address, include_town=False)
-        return f"请问您提供的这个地址{address.detail}是属于{prefix}的哪个区或哪个县呢？"
-    prefix = _display_prefix(address, include_town=False)
-    return (
-        f"请问您提供的这个地址{address.detail}是属于{prefix}"
-        "的哪一个街道或哪一个镇呢？"
-    )
+        return scripts.address_missing_county(_display_prefix(address, False))
+    return scripts.address_missing_town(_display_prefix(address, False))
 ```
 
 - [ ] **Step 4: 运行测试确认通过**
@@ -2962,6 +2996,37 @@ def test_healthz(tmp_path):
     }
 
 
+class FailingHealthStore:
+    def get(self, session_id):
+        return None
+
+    def save(self, session):
+        pass
+
+    def delete(self, session_id):
+        return False
+
+    def health(self):
+        return False
+
+
+def test_healthz_returns_503_when_db_unhealthy(tmp_path):
+    settings = Settings(
+        llm_api_key="test-key",
+        db_path=str(tmp_path / "sessions.db"),
+    )
+    engine = DialogueEngine(store=FailingHealthStore(), nlu=FakeNLU())
+    client = TestClient(create_app(engine, settings))
+
+    response = client.get("/healthz")
+    assert response.status_code == 503
+    assert response.json() == {
+        "status": "error",
+        "db": "error",
+        "llm_configured": True,
+    }
+
+
 def test_demo_page_served(tmp_path):
     client = make_client(tmp_path)
     response = client.get("/")
@@ -3052,11 +3117,15 @@ def create_app(engine: DialogueEngine, settings: Settings) -> FastAPI:
 
     @app.get("/healthz")
     def healthz():
-        return {
-            "status": "ok",
-            "db": "ok" if engine.store.health() else "error",
-            "llm_configured": bool(settings.llm_api_key),
-        }
+        db_ok = engine.store.health()
+        return JSONResponse(
+            status_code=200 if db_ok else 503,
+            content={
+                "status": "ok" if db_ok else "error",
+                "db": "ok" if db_ok else "error",
+                "llm_configured": bool(settings.llm_api_key),
+            },
+        )
 
     @app.get("/", include_in_schema=False)
     def index():
@@ -3449,3 +3518,11 @@ git commit -m "feat: add Docker deployment and operations guide"
 - **Spec 覆盖**：配置（Task 1）、模型（Task 2）、预处理（Task 1）、话术（Task 3）、号码/地址规则（Task 4）、存储（Task 5）、LLM（Task 6）、NLU（Task 7）、故障状态机（Task 8）、收集状态机（Task 9）、编排与兜底（Task 10）、API/鉴权/错误码/演示页（Task 11）、Docker/腾讯云部署/验收（Task 12）。
 - **占位符扫描**：无 TBD/TODO；所有代码步骤均给出可执行内容。
 - **类型一致性**：`MachineResult` 字段为 `next_stage/reply/action`；`collect_info_for`、`current_question`、`DialogueEngine.store` 在任务间命名一致；`work_order_reason` 已在 Task 2 定义并在 Task 8/10 使用。
+
+## Final review fix wave
+
+最终整分支复查后的三项修复（已实现并测试）：
+
+- **F1 日志与 NLU 失败可见性**：`create_app` 依据 `LOG_LEVEL` 配置标准库日志；`NLU.analyze` 新增 `raise_on_error`；`DialogueEngine` 每回合输出一条 INFO 日志 `session_id / stage / intent / llm_ok / latency_ms`（不记录手机号与地址）。NLU 失败时回退为空分析并标记 `llm_ok=False`，会话不中断。测试：`tests/test_engine.py`（BrokenNLU 回退 + caplog）、`tests/test_nlu.py`（`raise_on_error=True` 重新抛出）。
+- **F2 地址缺失话术对齐 spec 6.8**：四个话术构造器移入 `app/dialogue/scripts.py`，`addresses.ask_for_missing` 只调用构造器、不再内联用户可见文案；town 提示不再插入 detail 且使用「属于」。测试：`tests/test_scripts.py`、`tests/test_addresses.py`（新增 region 用例）。
+- **F3 `/healthz` 反映数据库故障**：`store.health()` 为假时返回 503 + `{"status":"error","db":"error",...}`，正常返回 200。测试：`tests/test_api.py`（`FailingHealthStore`）。compose 健康检查已把非 2xx 视为失败，无需改动。

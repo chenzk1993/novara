@@ -97,6 +97,37 @@ def test_healthz(tmp_path):
     }
 
 
+class FailingHealthStore:
+    def get(self, session_id):
+        return None
+
+    def save(self, session):
+        pass
+
+    def delete(self, session_id):
+        return False
+
+    def health(self):
+        return False
+
+
+def test_healthz_returns_503_when_db_unhealthy(tmp_path):
+    settings = Settings(
+        llm_api_key="test-key",
+        db_path=str(tmp_path / "sessions.db"),
+    )
+    engine = DialogueEngine(store=FailingHealthStore(), nlu=FakeNLU())
+    client = TestClient(create_app(engine, settings))
+
+    response = client.get("/healthz")
+    assert response.status_code == 503
+    assert response.json() == {
+        "status": "error",
+        "db": "error",
+        "llm_configured": True,
+    }
+
+
 def test_demo_page_served(tmp_path):
     client = make_client(tmp_path)
     response = client.get("/")
