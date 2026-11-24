@@ -15,16 +15,30 @@ SPECIAL_CITIES = {
 }
 
 
+def _has_value(address: Address, field: str) -> bool:
+    return bool(getattr(address, field).strip())
+
+
+def _required_fields(address: Address) -> tuple[str, ...]:
+    if address.city in SPECIAL_CITIES:
+        return ("province", "city", "town", "detail")
+    return ("province", "city", "county", "town", "detail")
+
+
 def is_complete(address: Address) -> bool:
-    return all(
-        [
-            address.province,
-            address.city,
-            address.county,
-            address.town,
-            address.detail,
-        ]
-    )
+    return all(_has_value(address, field) for field in _required_fields(address))
+
+
+def _display_prefix(address: Address, include_town: bool = True) -> str:
+    if address.province in MUNICIPALITIES:
+        parts = [address.city, address.county]
+    elif address.city in SPECIAL_CITIES:
+        parts = [address.province, address.city]
+    else:
+        parts = [address.province, address.city, address.county]
+    if include_town:
+        parts.append(address.town)
+    return "".join(part for part in parts if part.strip())
 
 
 def format_address(address: Address) -> str:
@@ -39,12 +53,22 @@ def format_address(address: Address) -> str:
 
 
 def ask_for_missing(address: Address) -> str:
-    if not address.detail:
-        prefix = f"{address.province}{address.city}{address.county}{address.town}"
+    missing = [
+        field
+        for field in _required_fields(address)
+        if not _has_value(address, field)
+    ]
+    if not missing:
+        return ""
+    if not _has_value(address, "detail"):
+        prefix = _display_prefix(address, include_town=True)
         return f"请问您是在{prefix}具体哪个小区或道路？"
-    prefix = f"{address.province}{address.city}{address.county}"
-    if not prefix:
+    if "province" in missing or "city" in missing:
         return f"请问您提供的这个地址{address.detail}是属于哪个省、市、区、街道的呢？"
+    if "county" in missing:
+        prefix = _display_prefix(address, include_town=False)
+        return f"请问您提供的这个地址{address.detail}是属于{prefix}的哪个区或哪个县呢？"
+    prefix = _display_prefix(address, include_town=False)
     return (
         f"请问您提供的这个地址{address.detail}是属于{prefix}"
         "的哪一个街道或哪一个镇呢？"

@@ -30,6 +30,28 @@ def test_is_complete():
     assert is_complete(Address()) is False
 
 
+def test_is_complete_special_city_without_county():
+    address = Address(
+        province="广东省",
+        city="东莞市",
+        county="",
+        town="南城街道",
+        detail="幸福小区",
+    )
+    assert is_complete(address) is True
+
+
+def test_is_complete_treats_whitespace_as_empty():
+    address = Address(
+        province="浙江省",
+        city="杭州市",
+        county="萧山区",
+        town="北干街道",
+        detail="   ",
+    )
+    assert is_complete(address) is False
+
+
 def test_format_address_municipality_omits_province():
     address = Address(
         province="北京市",
@@ -86,3 +108,53 @@ def test_ask_for_missing_town():
         ask_for_missing(address)
         == "请问您提供的这个地址水岸茗都小区是属于安徽省合肥市蜀山区的哪一个街道或哪一个镇呢？"
     )
+
+
+def test_ask_for_missing_county():
+    address = Address(
+        province="浙江省",
+        city="杭州市",
+        county="",
+        town="北干街道",
+        detail="幸福小区",
+    )
+    assert (
+        ask_for_missing(address)
+        == "请问您提供的这个地址幸福小区是属于浙江省杭州市的哪个区或哪个县呢？"
+    )
+
+
+def test_ask_for_missing_detail_municipality_does_not_duplicate_city():
+    address = Address(
+        province="北京市",
+        city="北京市",
+        county="海淀区",
+        town="长江路",
+        detail="",
+    )
+    assert ask_for_missing(address) == "请问您是在北京市海淀区长江路具体哪个小区或道路？"
+
+
+def test_ask_for_missing_town_municipality_does_not_duplicate_city():
+    address = Address(
+        province="北京市",
+        city="北京市",
+        county="海淀区",
+        town="",
+        detail="桃源小区",
+    )
+    assert (
+        ask_for_missing(address)
+        == "请问您提供的这个地址桃源小区是属于北京市海淀区的哪一个街道或哪一个镇呢？"
+    )
+
+
+def test_ask_for_missing_detail_special_city_omits_county():
+    address = Address(
+        province="广东省",
+        city="东莞市",
+        county="",
+        town="南城街道",
+        detail="",
+    )
+    assert ask_for_missing(address) == "请问您是在广东省东莞市南城街道具体哪个小区或道路？"
