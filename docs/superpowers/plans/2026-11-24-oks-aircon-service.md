@@ -722,6 +722,16 @@ def test_is_complete():
     assert is_complete(Address()) is False
 
 
+def test_is_complete_special_city_without_county():
+    address = Address(province="广东省", city="东莞市", county="", town="南城街道", detail="幸福小区")
+    assert is_complete(address) is True
+
+
+def test_is_complete_treats_whitespace_as_empty():
+    address = Address(province="浙江省", city="杭州市", county="萧山区", town="北干街道", detail="   ")
+    assert is_complete(address) is False
+
+
 def test_format_address_municipality_omits_province():
     address = Address(province="北京市", city="北京市", county="海淀区", town="长江路", detail="桃源小区 8 栋 405")
     assert format_address(address) == "北京市海淀区长江路桃源小区 8 栋 405"
@@ -748,6 +758,32 @@ def test_ask_for_missing_town():
         ask_for_missing(address)
         == "请问您提供的这个地址水岸茗都小区是属于安徽省合肥市蜀山区的哪一个街道或哪一个镇呢？"
     )
+
+
+def test_ask_for_missing_county():
+    address = Address(province="浙江省", city="杭州市", county="", town="北干街道", detail="幸福小区")
+    assert (
+        ask_for_missing(address)
+        == "请问您提供的这个地址幸福小区是属于浙江省杭州市的哪个区或哪个县呢？"
+    )
+
+
+def test_ask_for_missing_detail_municipality_does_not_duplicate_city():
+    address = Address(province="北京市", city="北京市", county="海淀区", town="长江路", detail="")
+    assert ask_for_missing(address) == "请问您是在北京市海淀区长江路具体哪个小区或道路？"
+
+
+def test_ask_for_missing_town_municipality_does_not_duplicate_city():
+    address = Address(province="北京市", city="北京市", county="海淀区", town="", detail="桃源小区")
+    assert (
+        ask_for_missing(address)
+        == "请问您提供的这个地址桃源小区是属于北京市海淀区的哪一个街道或哪一个镇呢？"
+    )
+
+
+def test_ask_for_missing_detail_special_city_omits_county():
+    address = Address(province="广东省", city="东莞市", county="", town="南城街道", detail="")
+    assert ask_for_missing(address) == "请问您是在广东省东莞市南城街道具体哪个小区或道路？"
 ```
 
 - [ ] **Step 2: 运行测试确认失败**
@@ -819,16 +855,30 @@ SPECIAL_CITIES = {
 }
 
 
+def _has_value(address: Address, field: str) -> bool:
+    return bool(getattr(address, field).strip())
+
+
+def _required_fields(address: Address) -> tuple[str, ...]:
+    if address.city in SPECIAL_CITIES:
+        return ("province", "city", "town", "detail")
+    return ("province", "city", "county", "town", "detail")
+
+
 def is_complete(address: Address) -> bool:
-    return all(
-        [
-            address.province,
-            address.city,
-            address.county,
-            address.town,
-            address.detail,
-        ]
-    )
+    return all(_has_value(address, field) for field in _required_fields(address))
+
+
+def _display_prefix(address: Address, include_town: bool = True) -> str:
+    if address.province in MUNICIPALITIES:
+        parts = [address.city, address.county]
+    elif address.city in SPECIAL_CITIES:
+        parts = [address.province, address.city]
+    else:
+        parts = [address.province, address.city, address.county]
+    if include_town:
+        parts.append(address.town)
+    return "".join(part for part in parts if part.strip())
 
 
 def format_address(address: Address) -> str:
@@ -843,12 +893,22 @@ def format_address(address: Address) -> str:
 
 
 def ask_for_missing(address: Address) -> str:
-    if not address.detail:
-        prefix = f"{address.province}{address.city}{address.county}{address.town}"
+    missing = [
+        field
+        for field in _required_fields(address)
+        if not _has_value(address, field)
+    ]
+    if not missing:
+        return ""
+    if not _has_value(address, "detail"):
+        prefix = _display_prefix(address, include_town=True)
         return f"请问您是在{prefix}具体哪个小区或道路？"
-    prefix = f"{address.province}{address.city}{address.county}"
-    if not prefix:
+    if "province" in missing or "city" in missing:
         return f"请问您提供的这个地址{address.detail}是属于哪个省、市、区、街道的呢？"
+    if "county" in missing:
+        prefix = _display_prefix(address, include_town=False)
+        return f"请问您提供的这个地址{address.detail}是属于{prefix}的哪个区或哪个县呢？"
+    prefix = _display_prefix(address, include_town=False)
     return (
         f"请问您提供的这个地址{address.detail}是属于{prefix}"
         "的哪一个街道或哪一个镇呢？"

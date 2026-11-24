@@ -233,7 +233,7 @@ docs/superpowers/specs/  # 本文件
 
 ### 6.6 地址规则
 
-完备性：`province / city / county / town / detail` 五级均非空。
+完备性：`province / city / county / town / detail` 五级均非空；**特殊市例外**——county 可为空，按 `province / city / town / detail` 判定。空白字符串视为空。
 
 展示与核对拼接：
 
@@ -243,8 +243,9 @@ docs/superpowers/specs/  # 本文件
 
 缺失追问：
 
-- detail 存在但省/市/区/街道缺失：按话术 4a 询问缺失层级；
-- detail 缺失：沿已确定层级按话术 4b 追问具体小区/道路。
+- detail 存在但省/市/区/街道缺失：按话术 4a 询问缺失层级；缺街道/乡镇时问「哪一个街道或哪一个镇」，缺区县时问「哪个区或哪个县」；
+- detail 缺失：沿已确定层级按话术 4b 追问具体小区/道路；
+- 追问中已确定层级的前缀复用展示拼接规则（直辖市不重复省市、特殊市不重复 county）。
 
 ### 6.7 号码归一化
 
