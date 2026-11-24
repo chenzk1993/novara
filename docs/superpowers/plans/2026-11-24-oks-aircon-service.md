@@ -1983,9 +1983,9 @@ def test_name_without_phone_asks_number():
 def test_name_unclear_twice_transfers_human():
     session = Session(session_id="s1", stage=stages.COLLECT_NAME)
     machine = InfoCollectionMachine()
-    _, first = machine.step(session, TurnAnalysis(), "嗯？")
+    first = machine.step(session, TurnAnalysis(), "嗯？")
     session.stage = first.next_stage
-    _, second = machine.step(session, TurnAnalysis(), "嗯？")
+    second = machine.step(session, TurnAnalysis(), "嗯？")
     assert second.next_stage == stages.COLLECT_TRANSFERRED
     assert second.action == Action.TRANSFER_HUMAN
 
@@ -2051,11 +2051,11 @@ def test_address_confirm_unclear_also_moves_on():
 def test_address_confirm_denied_twice_transfers_human():
     machine = InfoCollectionMachine()
     session = Session(session_id="s1", stage=stages.COLLECT_ADDRESS_CONFIRM)
-    _, first = machine.step(session, TurnAnalysis(intent=Intent.DENY), "不对")
+    first = machine.step(session, TurnAnalysis(intent=Intent.DENY), "不对")
     assert first.next_stage == stages.COLLECT_ADDRESS
     # 模拟重新收集地址后再次进入核对环节，计数应累计
     session.stage = stages.COLLECT_ADDRESS_CONFIRM
-    _, second = machine.step(session, TurnAnalysis(intent=Intent.DENY), "还是不对")
+    second = machine.step(session, TurnAnalysis(intent=Intent.DENY), "还是不对")
     assert second.next_stage == stages.COLLECT_TRANSFERRED
     assert second.action == Action.TRANSFER_HUMAN
 
@@ -2072,9 +2072,9 @@ def test_channel_goes_to_model():
 def test_channel_unclear_twice_transfers_human():
     machine = InfoCollectionMachine()
     session = Session(session_id="s1", stage=stages.COLLECT_PURCHASE_CHANNEL)
-    _, first = machine.step(session, TurnAnalysis(), "嗯")
+    first = machine.step(session, TurnAnalysis(), "嗯")
     assert first.next_stage == stages.COLLECT_PURCHASE_CHANNEL
-    _, second = machine.step(session, TurnAnalysis(), "嗯")
+    second = machine.step(session, TurnAnalysis(), "嗯")
     assert second.next_stage == stages.COLLECT_TRANSFERRED
 
 
@@ -2100,8 +2100,8 @@ def test_model_unclear_first_time_gives_science():
 def test_model_unclear_twice_transfers_human():
     machine = InfoCollectionMachine()
     session = Session(session_id="s1", stage=stages.COLLECT_AIRCON_MODEL)
-    _, first = machine.step(session, TurnAnalysis(), "不知道")
-    _, second = machine.step(session, TurnAnalysis(), "不知道")
+    first = machine.step(session, TurnAnalysis(), "不知道")
+    second = machine.step(session, TurnAnalysis(), "不知道")
     assert second.next_stage == stages.COLLECT_TRANSFERRED
 
 
