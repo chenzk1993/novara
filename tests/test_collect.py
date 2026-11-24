@@ -1,3 +1,5 @@
+import pytest
+
 from app.dialogue import stages
 from app.dialogue.collect import InfoCollectionMachine, current_question
 from app.schemas import Action, Address, Intent, Session, TurnAnalysis
@@ -14,6 +16,12 @@ def test_name_with_phone_goes_to_confirm():
     assert session.user_info.name == "张"
     assert result.next_stage == stages.COLLECT_NUMBER_CONFIRM
     assert result.reply == "请问后续是联系您本次的来电号码 13800138000 吗？"
+
+
+def test_name_accepts_full_name():
+    session, result = run(stages.COLLECT_NAME, TurnAnalysis(name="张三"))
+    assert session.user_info.name == "张三"
+    assert result.next_stage == stages.COLLECT_NUMBER_CONFIRM
 
 
 def test_name_without_phone_asks_number():
@@ -90,16 +98,71 @@ def test_address_confirm_unclear_also_moves_on():
     assert result.next_stage == stages.COLLECT_PURCHASE_CHANNEL
 
 
-def test_address_confirm_denied_twice_transfers_human():
+def test_address_confirm_denied_twice_across_recollection_transfers_human():
     machine = InfoCollectionMachine()
     session = Session(session_id="s1", stage=stages.COLLECT_ADDRESS_CONFIRM)
+    session.user_info.address = Address(
+        province="浙江省", city="杭州市", county="余杭区", town="北干街道", detail="康都紫轩小区"
+    )
+
     first = machine.step(session, TurnAnalysis(intent=Intent.DENY), "不对")
     assert first.next_stage == stages.COLLECT_ADDRESS
-    # 模拟重新收集地址后再次进入核对环节，计数应累计
+    assert session.counters.address_deny_streak == 1
+    assert session.user_info.address == Address()
+
+    session.stage = stages.COLLECT_ADDRESS
+    corrected = Address(
+        province="浙江省", city="杭州市", county="西湖区", town="文新街道", detail="桂花城"
+    )
+    recollect = machine.step(
+        session, TurnAnalysis(address=corrected), "浙江省杭州市西湖区文新街道桂花城"
+    )
+    assert recollect.next_stage == stages.COLLECT_ADDRESS_CONFIRM
+    assert session.counters.address_deny_streak == 1
+
     session.stage = stages.COLLECT_ADDRESS_CONFIRM
     second = machine.step(session, TurnAnalysis(intent=Intent.DENY), "还是不对")
     assert second.next_stage == stages.COLLECT_TRANSFERRED
     assert second.action == Action.TRANSFER_HUMAN
+
+
+def test_address_recollection_does_not_merge_denied_fields():
+    machine = InfoCollectionMachine()
+    session = Session(session_id="s1", stage=stages.COLLECT_ADDRESS_CONFIRM)
+    session.user_info.address = Address(
+        province="浙江省", city="杭州市", county="余杭区", town="北干街道", detail="康都紫轩小区"
+    )
+
+    machine.step(session, TurnAnalysis(intent=Intent.DENY), "不对")
+    session.stage = stages.COLLECT_ADDRESS
+    partial = Address(province="浙江省", city="杭州市", county="西湖区")
+    result = machine.step(session, TurnAnalysis(address=partial), "浙江省杭州市西湖区")
+
+    assert session.user_info.address.town == ""
+    assert session.user_info.address.detail == ""
+    assert result.next_stage == stages.COLLECT_ADDRESS
+
+
+def test_number_confirm_unclear_then_deny_then_invalid_does_not_transfer():
+    machine = InfoCollectionMachine()
+    session = Session(
+        session_id="s1",
+        phone_number="13800138000",
+        stage=stages.COLLECT_NUMBER_CONFIRM,
+    )
+
+    first = machine.step(session, TurnAnalysis(), "嗯？")
+    assert first.next_stage == stages.COLLECT_NUMBER_CONFIRM
+    assert session.counters.stage_unclear_streak == 1
+
+    deny = machine.step(session, TurnAnalysis(intent=Intent.DENY), "不是")
+    assert deny.next_stage == stages.COLLECT_NUMBER_INPUT
+    assert session.counters.stage_unclear_streak == 0
+
+    session.stage = stages.COLLECT_NUMBER_INPUT
+    invalid = machine.step(session, TurnAnalysis(), "12345")
+    assert invalid.next_stage == stages.COLLECT_NUMBER_INPUT
+    assert session.counters.stage_unclear_streak == 1
 
 
 def test_channel_goes_to_model():
@@ -147,17 +210,40 @@ def test_model_unclear_twice_transfers_human():
     assert second.next_stage == stages.COLLECT_TRANSFERRED
 
 
-def test_report_transfers_human():
-    session, result = run(stages.COLLECT_ADDRESS, TurnAnalysis(intent=Intent.REPORT))
+@pytest.mark.parametrize(
+    "stage",
+    [
+        stages.COLLECT_NAME,
+        stages.COLLECT_NUMBER_CONFIRM,
+        stages.COLLECT_NUMBER_INPUT,
+        stages.COLLECT_ADDRESS,
+        stages.COLLECT_ADDRESS_CONFIRM,
+        stages.COLLECT_PURCHASE_CHANNEL,
+        stages.COLLECT_AIRCON_MODEL,
+    ],
+)
+def test_report_transfers_from_every_collection_stage(stage):
+    session, result = run(stage, TurnAnalysis(intent=Intent.REPORT))
     assert result.next_stage == stages.COLLECT_TRANSFERRED
     assert result.action == Action.TRANSFER_HUMAN
 
 
-def test_emotional_soothes_and_stays():
-    session, result = run(stages.COLLECT_NAME, TurnAnalysis(intent=Intent.EMOTIONAL))
-    assert result.next_stage == stages.COLLECT_NAME
+@pytest.mark.parametrize(
+    "stage",
+    [
+        stages.COLLECT_NAME,
+        stages.COLLECT_NUMBER_CONFIRM,
+        stages.COLLECT_NUMBER_INPUT,
+        stages.COLLECT_ADDRESS,
+        stages.COLLECT_ADDRESS_CONFIRM,
+        stages.COLLECT_PURCHASE_CHANNEL,
+        stages.COLLECT_AIRCON_MODEL,
+    ],
+)
+def test_emotional_stays_at_every_collection_stage(stage):
+    session, result = run(stage, TurnAnalysis(intent=Intent.EMOTIONAL))
+    assert result.next_stage == stage
     assert result.reply.startswith("非常理解您着急的心情")
-    assert "请问您贵姓？" in result.reply
 
 
 def test_current_question_uses_stored_phone():

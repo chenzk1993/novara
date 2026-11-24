@@ -15,7 +15,7 @@ from app.dialogue.stages import (
     COLLECT_TRANSFERRED,
 )
 from app.dialogue.types import MachineResult
-from app.schemas import Action, Intent, Session, TurnAnalysis
+from app.schemas import Action, Address, Intent, Session, TurnAnalysis
 
 ALLOWED_MODELS = {"挂机", "柜机", "中央空调", "空气源热泵"}
 UN_CLEAR_LIMIT = 2
@@ -70,10 +70,8 @@ class InfoCollectionMachine:
     def _transfer(self) -> MachineResult:
         return MachineResult(COLLECT_TRANSFERRED, scripts.TRANSFER_HUMAN, Action.TRANSFER_HUMAN)
 
-    def _reset(self, session: Session) -> None:
+    def _advance(self, session: Session) -> None:
         session.counters.stage_unclear_streak = 0
-        session.counters.address_deny_streak = 0
-        session.counters.model_unclear_streak = 0
 
     def _unclear(self, session: Session, reply: str) -> MachineResult:
         session.counters.stage_unclear_streak += 1
@@ -86,11 +84,13 @@ class InfoCollectionMachine:
         if not name:
             return self._unclear(session, scripts.ASK_NAME)
         session.user_info.name = name
-        self._reset(session)
-        if session.phone_number:
+        self._advance(session)
+        phone = extract_valid_mobile(session.phone_number)
+        if phone:
+            session.phone_number = phone
             return MachineResult(
                 COLLECT_NUMBER_CONFIRM,
-                scripts.confirm_number(session.phone_number),
+                scripts.confirm_number(phone),
                 Action.CONTINUE,
             )
         return MachineResult(COLLECT_NUMBER_INPUT, scripts.ASK_NUMBER, Action.CONTINUE)
@@ -98,11 +98,17 @@ class InfoCollectionMachine:
     def _number_confirm(
         self, session: Session, analysis: TurnAnalysis
     ) -> MachineResult:
+        phone = extract_valid_mobile(session.phone_number)
         if analysis.intent == Intent.AFFIRM:
-            session.user_info.number = session.phone_number
-            self._reset(session)
+            if not phone:
+                return MachineResult(
+                    COLLECT_NUMBER_INPUT, scripts.ASK_NUMBER, Action.CONTINUE
+                )
+            session.user_info.number = phone
+            self._advance(session)
             return MachineResult(COLLECT_ADDRESS, scripts.ASK_ADDRESS, Action.CONTINUE)
         if analysis.intent == Intent.DENY:
+            self._advance(session)
             return MachineResult(COLLECT_NUMBER_INPUT, scripts.ASK_NUMBER, Action.CONTINUE)
         return self._unclear(session, scripts.confirm_number(session.phone_number))
 
@@ -113,7 +119,7 @@ class InfoCollectionMachine:
         if not number:
             return self._unclear(session, scripts.ASK_NUMBER)
         session.user_info.number = number
-        self._reset(session)
+        self._advance(session)
         return MachineResult(COLLECT_ADDRESS, scripts.ASK_ADDRESS, Action.CONTINUE)
 
     def _address(self, session: Session, analysis: TurnAnalysis) -> MachineResult:
@@ -125,7 +131,7 @@ class InfoCollectionMachine:
                 setattr(target, field, value)
                 changed = True
         if is_complete(target):
-            self._reset(session)
+            self._advance(session)
             return MachineResult(
                 COLLECT_ADDRESS_CONFIRM,
                 scripts.confirm_address(format_address(target)),
@@ -133,7 +139,7 @@ class InfoCollectionMachine:
             )
         reply = ask_for_missing(target)
         if changed:
-            self._reset(session)
+            self._advance(session)
             return MachineResult(COLLECT_ADDRESS, reply, Action.CONTINUE)
         return self._unclear(session, reply)
 
@@ -141,14 +147,17 @@ class InfoCollectionMachine:
         self, session: Session, analysis: TurnAnalysis
     ) -> MachineResult:
         if analysis.intent in (Intent.AFFIRM, Intent.UNCLEAR):
-            self._reset(session)
+            self._advance(session)
+            session.counters.address_deny_streak = 0
             return MachineResult(
                 COLLECT_PURCHASE_CHANNEL, scripts.ASK_CHANNEL, Action.CONTINUE
             )
         if analysis.intent == Intent.DENY:
+            self._advance(session)
             session.counters.address_deny_streak += 1
             if session.counters.address_deny_streak >= UN_CLEAR_LIMIT:
                 return self._transfer()
+            session.user_info.address = Address()
             return MachineResult(COLLECT_ADDRESS, scripts.ASK_ADDRESS, Action.CONTINUE)
         return self._unclear(
             session,
@@ -160,14 +169,15 @@ class InfoCollectionMachine:
         if not channel:
             return self._unclear(session, scripts.ASK_CHANNEL)
         session.user_info.purchase_channel = channel
-        self._reset(session)
+        self._advance(session)
         return MachineResult(COLLECT_AIRCON_MODEL, scripts.ASK_MODEL, Action.CONTINUE)
 
     def _model(self, session: Session, analysis: TurnAnalysis) -> MachineResult:
         model = analysis.aircon_model.strip()
         if model in ALLOWED_MODELS:
             session.user_info.aircon_model = model
-            self._reset(session)
+            self._advance(session)
+            session.counters.model_unclear_streak = 0
             return MachineResult(COLLECT_DONE, scripts.ENDING_DONE, Action.FINISHED)
         session.counters.model_unclear_streak += 1
         if session.counters.model_unclear_streak >= UN_CLEAR_LIMIT:
