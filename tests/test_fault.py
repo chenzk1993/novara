@@ -1,4 +1,4 @@
-from app.dialogue import stages
+from app.dialogue import scripts, stages
 from app.dialogue.fault import FaultDiagnosisMachine, current_question
 from app.schemas import Action, FaultType, Intent, Session, TurnAnalysis
 
@@ -32,6 +32,17 @@ def test_triage_report_creates_work_order():
     session, result = run(stages.FAULT_TRIAGE, TurnAnalysis(intent=Intent.REPORT))
     assert result.next_stage == stages.COLLECT_NAME
     assert session.state_info.create_work_order == 1
+
+
+def test_triage_report_wins_over_cooling_poor_fault_type():
+    session, result = run(
+        stages.FAULT_TRIAGE,
+        TurnAnalysis(fault_type=FaultType.COOLING_POOR, intent=Intent.REPORT),
+    )
+    assert result.next_stage == stages.COLLECT_NAME
+    assert result.reply == scripts.REPORT
+    assert session.state_info.create_work_order == 1
+    assert session.state_info.work_order_reason == "user_report"
 
 
 def test_triage_emotional_stays():

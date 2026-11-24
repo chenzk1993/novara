@@ -55,12 +55,12 @@ class FaultDiagnosisMachine:
         return MachineResult(FAULT_TRIAGE, scripts.WELCOME, Action.CONTINUE)
 
     def _triage(self, session: Session, analysis: TurnAnalysis) -> MachineResult:
+        if analysis.intent == Intent.REPORT:
+            return self._work_order(session, "user_report")
         if analysis.fault_type == FaultType.COOLING_POOR:
             return MachineResult(FAULT_ASK_FILTER, scripts.ASK_FILTER, Action.CONTINUE)
         if analysis.fault_type == FaultType.OTHER:
             return self._work_order(session, "non_cooling_fault")
-        if analysis.intent == Intent.REPORT:
-            return self._work_order(session, "user_report")
         if analysis.intent == Intent.EMOTIONAL:
             return MachineResult(
                 FAULT_TRIAGE, scripts.soothe(scripts.WELCOME), Action.CONTINUE
