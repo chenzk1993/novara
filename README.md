@@ -71,10 +71,16 @@ curl http://127.0.0.1:8000/healthz
 
 SQLite 数据保存在宿主机 `./data`，容器重启不丢会话。
 
+国内服务器构建时若 pip 超时，在 `.env` 里取消注释并设置：
+
+```bash
+PIP_INDEX_URL=https://mirrors.cloud.tencent.com/pypi/simple
+```
+
 ## 部署到腾讯云轻量应用服务器（Lighthouse）
 
 1. 准备 Linux 实例（Ubuntu 22.04 / Debian 12，2 核 2G 起步），安装 Docker 与 Compose 插件。
-2. 上传或拉取本项目到实例，`cp .env.example .env` 并填入 `LLM_API_KEY`。
+2. 上传或拉取本项目到实例，`cp .env.example .env` 并填入 `LLM_API_KEY`；国内构建建议同时设置 `PIP_INDEX_URL=https://mirrors.cloud.tencent.com/pypi/simple`。
 3. `docker compose up -d --build`。
 4. 在腾讯云控制台“防火墙”放行 TCP 8000（如用 Nginx 反代则放行 80/443）。
 5. 实例出站需能访问 `https://api.deepseek.com`。
