@@ -2,82 +2,615 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b57a4">
   <title>奥克斯空调客服</title>
   <style>
-    :root { color-scheme: light dark; --bg:#f5f6f8; --card:#fff; --text:#1c1c1e; --muted:#6b7280; --accent:#0a84ff; }
-    @media (prefers-color-scheme: dark) { :root { --bg:#111214; --card:#1c1d20; --text:#f2f2f7; --muted:#9ca3af; } }
+    :root {
+      color-scheme: light dark;
+      --bg: #eef2f7;
+      --surface: #ffffff;
+      --surface-2: #f6f8fb;
+      --text: #162033;
+      --muted: #667085;
+      --border: #e2e8f0;
+      --brand: #0b57a4;
+      --brand-strong: #083f78;
+      --brand-soft: #e7f0fa;
+      --on-brand: #ffffff;
+      --success: #12b76a;
+      --warning: #f79009;
+      --shadow: 0 18px 50px rgba(15, 35, 70, .14);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #08101d;
+        --surface: #111b2d;
+        --surface-2: #17233a;
+        --text: #e7edf7;
+        --muted: #96a3b8;
+        --border: #22304a;
+        --brand: #4d9bff;
+        --brand-strong: #2f7ce0;
+        --brand-soft: #16294a;
+        --on-brand: #061225;
+        --shadow: 0 18px 50px rgba(0, 0, 0, .5);
+      }
+    }
     * { box-sizing: border-box; }
-    body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background:var(--bg); color:var(--text); }
-    header { padding:16px 20px; font-weight:600; border-bottom:1px solid rgba(127,127,127,.2); display:flex; justify-content:space-between; gap:12px; }
-    header span { font-weight:400; color:var(--muted); font-size:12px; }
-    main { max-width:760px; margin:0 auto; padding:20px 16px 120px; display:flex; flex-direction:column; gap:12px; }
-    .msg { max-width:80%; padding:10px 14px; border-radius:14px; line-height:1.5; white-space:pre-wrap; }
-    .user { align-self:flex-end; background:var(--accent); color:#fff; border-bottom-right-radius:4px; }
-    .assistant { align-self:flex-start; background:var(--card); border:1px solid rgba(127,127,127,.18); border-bottom-left-radius:4px; }
-    form { position:fixed; left:0; right:0; bottom:0; display:flex; gap:8px; padding:12px 16px; background:var(--bg); border-top:1px solid rgba(127,127,127,.2); }
-    input { flex:1; padding:12px 14px; border-radius:10px; border:1px solid rgba(127,127,127,.35); background:var(--card); color:var(--text); font-size:16px; }
-    button { padding:12px 20px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-size:16px; }
-    button:disabled { opacity:.5; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+        "Microsoft YaHei", "Segoe UI", sans-serif;
+      background:
+        radial-gradient(1100px 560px at 12% -12%, rgba(11, 87, 164, .12), transparent 62%),
+        radial-gradient(900px 520px at 100% 0%, rgba(18, 183, 106, .07), transparent 56%),
+        var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+    .app {
+      width: min(820px, 100%);
+      height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      overflow: hidden;
+    }
+    @media (min-width: 900px) {
+      body { padding: 24px; }
+      .app {
+        height: calc(100dvh - 48px);
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        box-shadow: var(--shadow);
+      }
+    }
+
+    /* 顶部品牌栏 */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      z-index: 2;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .logo {
+      width: 40px;
+      height: 40px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      color: #fff;
+      background: linear-gradient(145deg, #1a74c9, var(--brand-strong));
+      box-shadow: 0 6px 16px rgba(11, 87, 164, .28);
+    }
+    .logo svg { width: 22px; height: 22px; }
+    .brand-text { min-width: 0; }
+    .brand-text h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: .01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .presence {
+      margin: 3px 0 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .presence-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 0 3px rgba(18, 183, 106, .16);
+    }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+    .stage-chip {
+      max-width: 190px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: 11px;
+      font-weight: 650;
+    }
+    .stage-chip[data-action="finished"] {
+      background: rgba(18, 183, 106, .13);
+      color: var(--success);
+    }
+    .stage-chip[data-action="transfer_human"] {
+      background: rgba(247, 144, 9, .15);
+      color: var(--warning);
+    }
+    .reset-btn {
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      transition: color .18s, border-color .18s, background .18s;
+    }
+    .reset-btn:hover { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
+
+    /* 消息区 */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 22px 18px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-behavior: smooth;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+      background-image: radial-gradient(rgba(127, 127, 127, .09) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+    .row { display: flex; gap: 10px; align-items: flex-end; max-width: 86%; }
+    .row.assistant { align-self: flex-start; }
+    .row.user { align-self: flex-end; flex-direction: row-reverse; }
+    .avatar {
+      width: 30px;
+      height: 30px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      color: #fff;
+      background: linear-gradient(145deg, #1a74c9, var(--brand-strong));
+    }
+    .avatar svg { width: 16px; height: 16px; }
+    .bubble-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .row.user .bubble-wrap { align-items: flex-end; }
+    .bubble {
+      padding: 11px 14px;
+      border-radius: 18px;
+      font-size: 14.5px;
+      line-height: 1.62;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .assistant .bubble {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 6px;
+    }
+    .user .bubble {
+      background: linear-gradient(145deg, #1272c9, var(--brand));
+      color: var(--on-brand);
+      border-bottom-right-radius: 6px;
+      box-shadow: 0 6px 16px rgba(11, 87, 164, .18);
+    }
+    .time { padding: 0 4px; font-size: 11px; color: var(--muted); }
+    .notice {
+      align-self: center;
+      padding: 6px 13px;
+      border: 1px dashed var(--border);
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .typing { display: inline-flex; align-items: center; gap: 4px; padding: 3px 2px; }
+    .typing i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--muted);
+      opacity: .5;
+      animation: blink 1.2s infinite ease-in-out;
+    }
+    .typing i:nth-child(2) { animation-delay: .2s; }
+    .typing i:nth-child(3) { animation-delay: .4s; }
+    @keyframes blink {
+      0%, 80%, 100% { opacity: .25; transform: translateY(0); }
+      40% { opacity: 1; transform: translateY(-2px); }
+    }
+
+    /* 快捷回复与输入区 */
+    .composer {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 10px 0 calc(12px + env(safe-area-inset-bottom));
+    }
+    .quick {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 0 18px 10px;
+      scrollbar-width: none;
+    }
+    .quick:empty { display: none; }
+    .quick::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: 0 0 auto;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: color .16s, border-color .16s, background .16s, transform .16s;
+    }
+    .chip:hover { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
+    .chip:active { transform: scale(.97); }
+    .chip:disabled { opacity: .5; cursor: default; }
+    .input-row { display: flex; align-items: center; gap: 10px; padding: 0 18px; }
+    .input-row input {
+      flex: 1;
+      min-width: 0;
+      font: inherit;
+      font-size: 15px;
+      padding: 13px 16px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface-2);
+      color: var(--text);
+      outline: none;
+      transition: border-color .18s, background .18s, box-shadow .18s;
+    }
+    .input-row input::placeholder { color: var(--muted); }
+    .input-row input:focus {
+      border-color: var(--brand);
+      background: var(--surface);
+      box-shadow: 0 0 0 4px rgba(11, 87, 164, .12);
+    }
+    .send-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 650;
+      padding: 12px 18px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--brand);
+      color: var(--on-brand);
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(11, 87, 164, .22);
+      transition: background .18s, opacity .18s, transform .12s;
+    }
+    .send-btn:hover { background: var(--brand-strong); }
+    .send-btn:active { transform: scale(.98); }
+    .send-btn:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
+    .send-icon { width: 15px; height: 15px; }
+    .hint { margin: 9px 0 0; text-align: center; font-size: 11px; color: var(--muted); }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+    @media (max-width: 560px) {
+      .topbar { padding: 12px 14px; }
+      .logo { width: 36px; height: 36px; border-radius: 10px; }
+      .logo svg { width: 20px; height: 20px; }
+      .brand-text h1 { font-size: 15px; }
+      .stage-chip { max-width: 96px; }
+      .reset-btn { padding: 6px 10px; }
+      .messages { padding: 18px 14px 8px; }
+      .row { max-width: 92%; }
+      .quick, .input-row { padding-left: 14px; padding-right: 14px; }
+      .send-label { display: none; }
+      .send-btn { padding: 12px 14px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .messages { scroll-behavior: auto; }
+      .typing i { animation: none; opacity: .6; }
+      .chip, .send-btn, .reset-btn, .input-row input { transition: none; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div>奥克斯空调客服</div>
-    <span id="stage">新会话</span>
-  </header>
-  <main id="messages"></main>
-  <form id="form">
-    <input id="input" autocomplete="off" placeholder="请输入您的问题" required>
-    <button id="send" type="submit">发送</button>
-  </form>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.5v19M4.2 7.25l15.6 9.5M19.8 7.25 4.2 16.75"/>
+            <path d="M12 6.4 9.7 4.1M12 6.4l2.3-2.3M12 17.6l-2.3 2.3M12 17.6l2.3 2.3"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <h1>奥克斯空调客服</h1>
+          <p class="presence"><span class="presence-dot" aria-hidden="true"></span>在线 · 智能助手</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="stage" class="stage-chip" title="当前阶段">新会话</span>
+        <button id="reset" class="reset-btn" type="button" title="清空当前会话并重新开始">重新开始</button>
+      </div>
+    </header>
+
+    <main id="messages" class="messages" aria-live="polite" aria-label="对话记录"></main>
+
+    <div class="composer">
+      <div id="quick" class="quick" aria-label="快捷回复"></div>
+      <form id="form" class="input-row" autocomplete="off">
+        <label class="sr-only" for="input">输入消息</label>
+        <input id="input" type="text" placeholder="请输入您的问题…" autocomplete="off"
+               enterkeyhint="send" required>
+        <button id="send" class="send-btn" type="submit" aria-label="发送">
+          <span class="send-label">发送</span>
+          <svg class="send-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m22 2-7 20-4-9-9-4 20-7Z"/>
+          </svg>
+        </button>
+      </form>
+      <p class="hint">演示环境 · 回复由 AI 生成，仅供测试</p>
+    </div>
+  </div>
+
   <script>
-    const messages = document.getElementById("messages");
+    const messagesEl = document.getElementById("messages");
     const form = document.getElementById("form");
     const input = document.getElementById("input");
-    const send = document.getElementById("send");
-    const stage = document.getElementById("stage");
-    const state = { sessionId: localStorage.getItem("oks_session_id") || "" };
+    const sendBtn = document.getElementById("send");
+    const resetBtn = document.getElementById("reset");
+    const stageEl = document.getElementById("stage");
+    const quickEl = document.getElementById("quick");
 
-    function add(role, text) {
-      const div = document.createElement("div");
-      div.className = "msg " + role;
-      div.textContent = text;
-      messages.appendChild(div);
-      window.scrollTo(0, document.body.scrollHeight);
+    const STORAGE_SESSION = "oks_session_id";
+    const STORAGE_STAGE = "oks_stage";
+    const WELCOME = "请问空调出现了什么问题呢，您可以说制冷效果差、不开机、内机或外机漏水等";
+    const AVATAR_SVG =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" ' +
+      'stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M12 2.5v19M4.2 7.25l15.6 9.5M19.8 7.25 4.2 16.75"/>' +
+      '<path d="M12 6.4 9.7 4.1M12 6.4l2.3-2.3M12 17.6l-2.3 2.3M12 17.6l2.3 2.3"/></svg>';
+
+    const STAGE_LABELS = {
+      "fault.triage": "故障咨询",
+      "fault.ask_filter": "排查 · 过滤网",
+      "fault.ask_cool": "排查 · 制冷模式",
+      "fault.ask_windows": "排查 · 门窗",
+      "fault.suggest_filter": "使用建议",
+      "fault.suggest_cool": "使用建议",
+      "fault.suggest_windows": "使用建议",
+      "fault.done": "已结束",
+      "collect.name": "登记 · 姓名",
+      "collect.number_confirm": "登记 · 手机号",
+      "collect.number_input": "登记 · 手机号",
+      "collect.address": "登记 · 地址",
+      "collect.address_confirm": "登记 · 核对地址",
+      "collect.purchase_channel": "登记 · 购买渠道",
+      "collect.aircon_model": "登记 · 机型",
+      "collect.done": "工单已登记",
+      "collect.transferred": "已转人工"
+    };
+
+    const QUICK_REPLIES = {
+      "fault.triage": ["制冷效果差", "空调不开机", "空调漏水"],
+      "fault.ask_filter": ["洗过了", "没洗过"],
+      "fault.ask_cool": ["调好了", "没调过"],
+      "fault.ask_windows": ["门窗关着", "没关"],
+      "fault.suggest_filter": ["好的，我试试", "直接帮我报修"],
+      "fault.suggest_cool": ["好的，我试试", "直接帮我报修"],
+      "fault.suggest_windows": ["好的，我试试", "直接帮我报修"],
+      "collect.number_confirm": ["是的，联系这个号", "不是，换一个"],
+      "collect.address_confirm": ["对的", "不对"],
+      "collect.purchase_channel": ["京东", "淘宝", "苏宁", "线下门店"],
+      "collect.aircon_model": ["挂机", "柜机", "中央空调", "空气源热泵"]
+    };
+
+    const state = {
+      sessionId: localStorage.getItem(STORAGE_SESSION) || "",
+      stage: localStorage.getItem(STORAGE_STAGE) || "",
+      busy: false
+    };
+
+    function timeNow() {
+      return new Date().toLocaleTimeString("zh-CN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      });
     }
 
-    if (!state.sessionId) add("assistant", "请问空调出现了什么问题呢，您可以说制冷效果差、不开机、内机或外机漏水等");
+    function scrollToBottom() {
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
 
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const text = input.value.trim();
-      if (!text) return;
-      add("user", text);
+    function assistantAvatar() {
+      const avatar = document.createElement("span");
+      avatar.className = "avatar";
+      avatar.setAttribute("aria-hidden", "true");
+      avatar.innerHTML = AVATAR_SVG;
+      return avatar;
+    }
+
+    function addMessage(role, text) {
+      const row = document.createElement("div");
+      row.className = "row " + role;
+      if (role === "assistant") row.appendChild(assistantAvatar());
+
+      const wrap = document.createElement("div");
+      wrap.className = "bubble-wrap";
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = text;
+
+      const time = document.createElement("span");
+      time.className = "time";
+      time.textContent = timeNow();
+
+      wrap.append(bubble, time);
+      row.appendChild(wrap);
+      messagesEl.appendChild(row);
+      scrollToBottom();
+      return row;
+    }
+
+    function addNotice(text) {
+      const notice = document.createElement("div");
+      notice.className = "notice";
+      notice.textContent = text;
+      messagesEl.appendChild(notice);
+      scrollToBottom();
+    }
+
+    function showTyping() {
+      const row = document.createElement("div");
+      row.className = "row assistant";
+      row.setAttribute("aria-label", "客服正在输入");
+      row.appendChild(assistantAvatar());
+
+      const wrap = document.createElement("div");
+      wrap.className = "bubble-wrap";
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.innerHTML = '<span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>';
+
+      wrap.appendChild(bubble);
+      row.appendChild(wrap);
+      messagesEl.appendChild(row);
+      scrollToBottom();
+      return row;
+    }
+
+    function updateStage(stage, action) {
+      state.stage = stage || "";
+      if (state.stage) localStorage.setItem(STORAGE_STAGE, state.stage);
+      stageEl.textContent = STAGE_LABELS[stage] || stage || "新会话";
+      stageEl.title = stage ? "当前阶段：" + stage : "当前阶段";
+      if (action) {
+        stageEl.dataset.action = action;
+      } else {
+        delete stageEl.dataset.action;
+      }
+    }
+
+    function renderQuick(stage) {
+      quickEl.replaceChildren();
+      const items = QUICK_REPLIES[stage] || [];
+      for (const text of items) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "chip";
+        chip.textContent = text;
+        chip.disabled = state.busy;
+        chip.addEventListener("click", () => sendMessage(text));
+        quickEl.appendChild(chip);
+      }
+    }
+
+    function setBusy(busy) {
+      state.busy = busy;
+      sendBtn.disabled = busy;
+      form.setAttribute("aria-busy", busy ? "true" : "false");
+      quickEl.querySelectorAll("button").forEach((chip) => {
+        chip.disabled = busy;
+      });
+    }
+
+    async function sendMessage(rawText) {
+      const text = (rawText || "").trim();
+      if (!text || state.busy) return;
+
+      addMessage("user", text);
       input.value = "";
-      send.disabled = true;
+      setBusy(true);
+      renderQuick("");
+      const typing = showTyping();
+
       try {
         const response = await fetch("/api/v1/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ session_id: state.sessionId || null, text }),
+          body: JSON.stringify({ session_id: state.sessionId || null, text })
         });
         if (!response.ok) {
-          add("assistant", "服务暂时不可用，请稍后再试（" + response.status + "）");
+          typing.remove();
+          addMessage("assistant", "服务暂时不可用，请稍后再试（" + response.status + "）");
+          renderQuick(state.stage);
           return;
         }
         const data = await response.json();
+        typing.remove();
         state.sessionId = data.session_id;
-        localStorage.setItem("oks_session_id", state.sessionId);
-        add("assistant", data.reply);
-        stage.textContent = data.stage + " · " + data.action;
+        localStorage.setItem(STORAGE_SESSION, state.sessionId);
+        addMessage("assistant", data.reply);
+        updateStage(data.stage, data.action);
+        renderQuick(data.stage);
       } catch (error) {
-        add("assistant", "网络异常，请稍后再试");
+        typing.remove();
+        addMessage("assistant", "网络异常，请稍后再试");
+        renderQuick(state.stage);
       } finally {
-        send.disabled = false;
+        setBusy(false);
         input.focus();
       }
+    }
+
+    function resetChat() {
+      localStorage.removeItem(STORAGE_SESSION);
+      localStorage.removeItem(STORAGE_STAGE);
+      state.sessionId = "";
+      state.stage = "";
+      messagesEl.replaceChildren();
+      quickEl.replaceChildren();
+      stageEl.textContent = "新会话";
+      stageEl.title = "当前阶段";
+      delete stageEl.dataset.action;
+      addMessage("assistant", WELCOME);
+      renderQuick("fault.triage");
+      input.value = "";
+      input.focus();
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      sendMessage(input.value);
     });
+    resetBtn.addEventListener("click", resetChat);
+
+    if (state.sessionId) {
+      updateStage(state.stage, "");
+      addNotice("已恢复上次会话，可继续输入");
+      renderQuick(state.stage);
+    } else {
+      addMessage("assistant", WELCOME);
+      renderQuick("fault.triage");
+    }
+    input.focus();
   </script>
 </body>
 </html>
