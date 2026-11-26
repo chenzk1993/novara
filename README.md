@@ -23,7 +23,7 @@ uvicorn app.main:app --reload --port 8000
 |---|---|---|
 | `LLM_BASE_URL` | `https://api.deepseek.com/v1` | OpenAI 兼容地址 |
 | `LLM_API_KEY` | 无 | DeepSeek Key；也可用 `DEEPSEEK_API_KEY` |
-| `LLM_MODEL` | `deepseek-v4.1` | 模型名 |
+| `LLM_MODEL` | `deepseek-flash` | 模型名；该接口现支持 `deepseek-flash`、`deepseek-v4-pro` |
 | `LLM_TEMPERATURE` | `0` | 温度 |
 | `LLM_MAX_TOKENS` | `1024` | 单次输出上限 |
 | `LLM_TIMEOUT` | `30` | 超时秒数 |

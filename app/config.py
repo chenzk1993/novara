@@ -23,7 +23,7 @@ def _get_float(env: Mapping[str, str], key: str, default: float) -> float:
 class Settings:
     llm_base_url: str = "https://api.deepseek.com/v1"
     llm_api_key: str = ""
-    llm_model: str = "deepseek-v4.1"
+    llm_model: str = "deepseek-flash"
     llm_temperature: float = 0.0
     llm_max_tokens: int = 1024
     llm_timeout: float = 30.0
@@ -40,7 +40,7 @@ class Settings:
             llm_base_url=e.get("LLM_BASE_URL", "https://api.deepseek.com/v1").strip()
             or "https://api.deepseek.com/v1",
             llm_api_key=api_key,
-            llm_model=e.get("LLM_MODEL", "deepseek-v4.1").strip() or "deepseek-v4.1",
+            llm_model=e.get("LLM_MODEL", "deepseek-flash").strip() or "deepseek-flash",
             llm_temperature=_get_float(e, "LLM_TEMPERATURE", 0.0),
             llm_max_tokens=_get_int(e, "LLM_MAX_TOKENS", 1024),
             llm_timeout=_get_float(e, "LLM_TIMEOUT", 30.0),

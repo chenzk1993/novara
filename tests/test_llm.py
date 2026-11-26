@@ -35,7 +35,7 @@ def test_complete_json_success_and_ignores_reasoning_content():
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.headers["Authorization"] == "Bearer test-key"
         body = json.loads(request.content)
-        assert body["model"] == "deepseek-v4.1"
+        assert body["model"] == "deepseek-flash"
         assert body["response_format"] == {"type": "json_object"}
         return httpx.Response(
             200,

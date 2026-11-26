@@ -4,7 +4,7 @@ from app.config import Settings
 def test_defaults():
     settings = Settings.from_env({})
     assert settings.llm_base_url == "https://api.deepseek.com/v1"
-    assert settings.llm_model == "deepseek-v4.1"
+    assert settings.llm_model == "deepseek-flash"
     assert settings.llm_temperature == 0.0
     assert settings.llm_max_tokens == 1024
     assert settings.llm_timeout == 30.0

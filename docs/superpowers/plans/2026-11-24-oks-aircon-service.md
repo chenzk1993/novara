@@ -14,7 +14,7 @@
 
 - 运行环境：Python 3.12；依赖只允许 `fastapi`、`uvicorn`、`httpx`、`pydantic`、`pytest`，不引入 ORM / 状态机库。
 - Pydantic 模型一律用关键字参数构造；测试中禁止 `Address("省", "市", ...)` 这类位置参数写法（Pydantic v2 不支持）。
-- LLM 默认配置必须完全一致：`LLM_BASE_URL=https://api.deepseek.com/v1`、`LLM_MODEL=deepseek-v4.1`、`LLM_TEMPERATURE=0`、`LLM_MAX_TOKENS=1024`、`LLM_TIMEOUT=30`、`LLM_RETRY=2`；支持 `DEEPSEEK_API_KEY` 作为 `LLM_API_KEY` 的回退。
+- LLM 默认配置必须完全一致：`LLM_BASE_URL=https://api.deepseek.com/v1`、`LLM_MODEL=deepseek-flash`、`LLM_TEMPERATURE=0`、`LLM_MAX_TOKENS=1024`、`LLM_TIMEOUT=30`、`LLM_RETRY=2`；支持 `DEEPSEEK_API_KEY` 作为 `LLM_API_KEY` 的回退。
 - 任何密钥、内网地址、AK/SK 不得进入仓库；仓库只保留 `.env.example` 占位符。
 - 所有用户可见话术必须与 spec 6.8 逐字一致；话术只能从 `app/dialogue/scripts.py` 取，禁止在其他文件里写死回复文本。
 - 阶段名固定：`fault.triage / fault.ask_filter / fault.ask_cool / fault.ask_windows / fault.suggest_filter / fault.suggest_cool / fault.suggest_windows / fault.done / collect.name / collect.number_confirm / collect.number_input / collect.address / collect.address_confirm / collect.purchase_channel / collect.aircon_model / collect.done / collect.transferred`。
@@ -68,7 +68,7 @@ from app.config import Settings
 def test_defaults():
     settings = Settings.from_env({})
     assert settings.llm_base_url == "https://api.deepseek.com/v1"
-    assert settings.llm_model == "deepseek-v4.1"
+    assert settings.llm_model == "deepseek-flash"
     assert settings.llm_temperature == 0.0
     assert settings.llm_max_tokens == 1024
     assert settings.llm_timeout == 30.0
@@ -192,7 +192,7 @@ def _get_float(env: Mapping[str, str], key: str, default: float) -> float:
 class Settings:
     llm_base_url: str = "https://api.deepseek.com/v1"
     llm_api_key: str = ""
-    llm_model: str = "deepseek-v4.1"
+    llm_model: str = "deepseek-flash"
     llm_temperature: float = 0.0
     llm_max_tokens: int = 1024
     llm_timeout: float = 30.0
@@ -209,7 +209,7 @@ class Settings:
             llm_base_url=e.get("LLM_BASE_URL", "https://api.deepseek.com/v1").strip()
             or "https://api.deepseek.com/v1",
             llm_api_key=api_key,
-            llm_model=e.get("LLM_MODEL", "deepseek-v4.1").strip() or "deepseek-v4.1",
+            llm_model=e.get("LLM_MODEL", "deepseek-flash").strip() or "deepseek-flash",
             llm_temperature=_get_float(e, "LLM_TEMPERATURE", 0.0),
             llm_max_tokens=_get_int(e, "LLM_MAX_TOKENS", 1024),
             llm_timeout=_get_float(e, "LLM_TIMEOUT", 30.0),
@@ -1193,7 +1193,7 @@ def test_complete_json_success_and_ignores_reasoning_content():
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.headers["Authorization"] == "Bearer test-key"
         body = json.loads(request.content)
-        assert body["model"] == "deepseek-v4.1"
+        assert body["model"] == "deepseek-flash"
         assert body["response_format"] == {"type": "json_object"}
         return httpx.Response(
             200,
@@ -3360,7 +3360,7 @@ services:
 # DeepSeek / OpenAI 兼容接口
 LLM_BASE_URL=https://api.deepseek.com/v1
 LLM_API_KEY=replace-with-your-deepseek-key
-LLM_MODEL=deepseek-v4.1
+LLM_MODEL=deepseek-flash
 LLM_TEMPERATURE=0
 LLM_MAX_TOKENS=1024
 LLM_TIMEOUT=30
@@ -3402,7 +3402,7 @@ uvicorn app.main:app --reload --port 8000
 |---|---|---|
 | `LLM_BASE_URL` | `https://api.deepseek.com/v1` | OpenAI 兼容地址 |
 | `LLM_API_KEY` | 无 | DeepSeek Key；也可用 `DEEPSEEK_API_KEY` |
-| `LLM_MODEL` | `deepseek-v4.1` | 模型名 |
+| `LLM_MODEL` | `deepseek-flash` | 模型名 |
 | `LLM_TEMPERATURE` | `0` | 温度 |
 | `LLM_MAX_TOKENS` | `1024` | 单次输出上限 |
 | `LLM_TIMEOUT` | `30` | 超时秒数 |
@@ -3526,3 +3526,8 @@ git commit -m "feat: add Docker deployment and operations guide"
 - **F1 日志与 NLU 失败可见性**：`create_app` 依据 `LOG_LEVEL` 配置标准库日志；`NLU.analyze` 新增 `raise_on_error`；`DialogueEngine` 每回合输出一条 INFO 日志 `session_id / stage / intent / llm_ok / latency_ms`（不记录手机号与地址）。NLU 失败时回退为空分析并标记 `llm_ok=False`，会话不中断。测试：`tests/test_engine.py`（BrokenNLU 回退 + caplog）、`tests/test_nlu.py`（`raise_on_error=True` 重新抛出）。
 - **F2 地址缺失话术对齐 spec 6.8**：四个话术构造器移入 `app/dialogue/scripts.py`，`addresses.ask_for_missing` 只调用构造器、不再内联用户可见文案；town 提示不再插入 detail 且使用「属于」。测试：`tests/test_scripts.py`、`tests/test_addresses.py`（新增 region 用例）。
 - **F3 `/healthz` 反映数据库故障**：`store.health()` 为假时返回 503 + `{"status":"error","db":"error",...}`，正常返回 200。测试：`tests/test_api.py`（`FailingHealthStore`）。compose 健康检查已把非 2xx 视为失败，无需改动。
+
+## 真实 LLM 验收修正（2026-11-26）
+
+- 实际 DeepSeek 接口不再接受 `deepseek-v4.1`，仅支持 `deepseek-flash`、`deepseek-v4-pro`；仓库默认模型统一改为 `deepseek-flash`（`app/config.py`、`.env.example`、README、spec/plan）。
+- 新增 `tests/test_llm_smoke.py`，默认跳过；`RUN_LLM_TESTS=1` 且配置密钥时执行，覆盖 spec 12 的六条端到端链路，六项全部通过。

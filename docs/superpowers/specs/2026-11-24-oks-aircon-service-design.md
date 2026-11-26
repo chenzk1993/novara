@@ -54,7 +54,7 @@
 | 号码抽取 | 调用 `ibot.msxf.com` 技能 | 本地归一化 + 规则校验，失败重问 |
 | 地址解析 | 调用内部 LLM app | LLM 抽取五级地址 + 规则做完备性判断 |
 | 语义判重 | 额外 LLM 调用判断地址话术是否重复 | 状态机计数（同阶段重复、地址核对被否定次数） |
-| 模型 | `maip_qwen3-next-80b-a3b-fp8` | 可配置，默认 `deepseek-v4.1` |
+| 模型 | `maip_qwen3-next-80b-a3b-fp8` | 可配置，默认 `deepseek-flash` |
 | 密钥 | AK/SK 硬编码在代码里 | 全部环境变量注入，不写入仓库 |
 
 ## 4. 总体架构
@@ -106,7 +106,7 @@ docs/superpowers/specs/  # 本文件
 |---|---|---|
 | `LLM_BASE_URL` | `https://api.deepseek.com/v1` | OpenAI 兼容地址 |
 | `LLM_API_KEY` | 无（必填） | DeepSeek API Key；兼容 `DEEPSEEK_API_KEY` |
-| `LLM_MODEL` | `deepseek-v4.1` | 模型名 |
+| `LLM_MODEL` | `deepseek-flash` | 模型名；该接口现支持 `deepseek-flash`、`deepseek-v4-pro` |
 | `LLM_TEMPERATURE` | `0` | 分类/抽取要求确定性 |
 | `LLM_MAX_TOKENS` | `1024` | 单次输出上限 |
 | `LLM_TIMEOUT` | `30` | 秒 |
